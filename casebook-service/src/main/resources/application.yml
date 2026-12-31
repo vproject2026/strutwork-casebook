@@ -1,0 +1,59 @@
+spring:
+  application:
+    name: casebook-service
+  threads:
+    virtual:
+      enabled: true
+  web:
+    resources:
+      # The page belongs to the demo profile only.
+      add-mappings: false
+server:
+  address: ${BIND_ADDRESS:127.0.0.1}
+  port: ${PORT:8090}
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+casebook:
+  blackboard:
+    node: ${NODE:node}
+    server: ${BLACKBOARD_SERVER:vendor/blackboard-mcp/index.mjs}
+    storage-dir: ${BLACKBOARD_STORAGE_DIR:data/boards}
+    evidence-dir: ${BLACKBOARD_CORPUS_DIR:data/evidence}
+strutwork:
+  security:
+    api-keys:
+      - principal: investigator
+        roles: [INVESTIGATOR]
+        sha256: ${INVESTIGATOR_KEY_SHA256}
+      # An agent that can only read cases. Off until a key is set.
+      - principal: case-agent
+        roles: [CASE_READ]
+        requests-per-minute: 60
+        sha256: ${AGENT_KEY_SHA256:}
+  mcp:
+    enabled: ${MCP_ENABLED:false}
+  endpoint:
+    max-budget: 15s
+  resilience:
+    defaults:
+      timeout: 1s
+      open-for: ${CIRCUIT_OPEN_FOR:10s}
+    instances:
+      blackboard:
+        # Longer than the client's own limit of 2 seconds, plus a restart of the server process.
+        timeout: 6s
+  # One entry per system, so that an outage of one never closes the way to the others.
+  remotes:
+    orders:
+      address: ${ORDERS_URL}
+      credential: ${ORDERS_KEY}
+    payments:
+      address: ${PAYMENTS_URL}
+      credential: ${PAYMENTS_KEY}
+    stock:
+      address: ${STOCK_URL}
+      credential: ${STOCK_KEY}

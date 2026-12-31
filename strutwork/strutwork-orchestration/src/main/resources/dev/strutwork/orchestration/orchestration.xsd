@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns="urn:strutwork:orchestration:1"
+           targetNamespace="urn:strutwork:orchestration:1" elementFormDefault="qualified">
+
+  <xs:element name="orchestration">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="steps" type="nodes"/>
+        <xs:element name="response">
+          <xs:complexType>
+            <xs:sequence><xs:element name="map" type="map" maxOccurs="unbounded"/></xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="service" type="xs:string" use="required"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:complexType name="nodes">
+    <xs:choice maxOccurs="unbounded">
+      <xs:element name="call" type="call"/>
+      <xs:element name="chain" type="nodes"/>
+      <xs:element name="parallel" type="nodes"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="call">
+    <xs:sequence>
+      <xs:element name="map" type="map" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="compensate" minOccurs="0">
+        <xs:complexType>
+          <xs:sequence><xs:element name="map" type="map" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
+          <xs:attribute name="service" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="id" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:string"><xs:pattern value="[a-zA-Z][a-zA-Z0-9_]*"/></xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="service" type="xs:string" use="required"/>
+    <xs:attribute name="protocol" type="xs:string" default="local"/>
+    <xs:attribute name="target" type="xs:string"/>
+    <xs:attribute name="key" type="path"/>
+    <xs:attribute name="optional" type="xs:boolean" default="false"/>
+    <xs:attribute name="idempotent" type="xs:boolean" default="false"/>
+  </xs:complexType>
+
+  <xs:complexType name="map">
+    <xs:attribute name="to" type="path" use="required"/>
+    <xs:attribute name="from" type="path"/>
+    <xs:attribute name="value" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:simpleType name="path">
+    <xs:restriction base="xs:string"><xs:pattern value="[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)*"/></xs:restriction>
+  </xs:simpleType>
+</xs:schema>

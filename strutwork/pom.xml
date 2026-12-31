@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.1.4</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>dev.strutwork</groupId>
+  <artifactId>strutwork</artifactId>
+  <version>0.2.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>Strutwork</name>
+  <description>Modular microservice framework for Java 21 and Spring Boot</description>
+  <licenses>
+    <license>
+      <name>Apache-2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+    </license>
+  </licenses>
+
+  <modules>
+    <module>strutwork-core</module>
+    <module>strutwork-obfuscation</module>
+    <module>strutwork-validation</module>
+    <module>strutwork-resilience</module>
+    <module>strutwork-observability</module>
+    <module>strutwork-cache</module>
+    <module>strutwork-integration</module>
+    <module>strutwork-orchestration</module>
+    <module>strutwork-data</module>
+    <module>strutwork-messaging</module>
+    <module>strutwork-transport-rest</module>
+    <module>strutwork-transport-grpc</module>
+    <module>strutwork-transport-mcp</module>
+    <module>strutwork-spring-boot-starter</module>
+    <module>strutwork-architecture-tests</module>
+  </modules>
+
+  <properties>
+    <java.version>21</java.version>
+    <resilience4j.version>2.4.0</resilience4j.version>
+    <json-schema-validator.version>3.0.9</json-schema-validator.version>
+    <mcp.version>2.2.1</mcp.version>
+    <archunit.version>1.5.1</archunit.version>
+    <embedded-redis.version>1.4.4</embedded-redis.version>
+    <jacoco.version>0.8.16</jacoco.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-core</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-obfuscation</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-validation</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-resilience</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-observability</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-cache</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-integration</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-orchestration</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-data</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-messaging</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-transport-rest</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-transport-grpc</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-transport-mcp</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>dev.strutwork</groupId><artifactId>strutwork-spring-boot-starter</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-circuitbreaker</artifactId><version>${resilience4j.version}</version></dependency>
+      <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-bulkhead</artifactId><version>${resilience4j.version}</version></dependency>
+      <dependency><groupId>io.github.resilience4j</groupId><artifactId>resilience4j-retry</artifactId><version>${resilience4j.version}</version></dependency>
+      <dependency><groupId>io.modelcontextprotocol.sdk</groupId><artifactId>mcp-core</artifactId><version>${mcp.version}</version></dependency>
+      <dependency><groupId>io.modelcontextprotocol.sdk</groupId><artifactId>mcp-json-jackson3</artifactId><version>${mcp.version}</version></dependency>
+      <dependency><groupId>com.networknt</groupId><artifactId>json-schema-validator</artifactId><version>${json-schema-validator.version}</version></dependency>
+      <dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit-junit5</artifactId><version>${archunit.version}</version></dependency>
+      <dependency><groupId>com.github.codemonstur</groupId><artifactId>embedded-redis</artifactId><version>${embedded-redis.version}</version></dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><scope>test</scope></dependency>
+    <dependency><groupId>org.assertj</groupId><artifactId>assertj-core</artifactId><scope>test</scope></dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <configuration>
+          <parameters>true</parameters>
+          <compilerArgs><arg>-Xlint:all,-try,-processing,-serial,-classfile</arg></compilerArgs>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>${jacoco.version}</version>
+        <executions>
+          <execution><id>agent</id><goals><goal>prepare-agent</goal></goals></execution>
+          <execution><id>report</id><phase>verify</phase><goals><goal>report</goal></goals></execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

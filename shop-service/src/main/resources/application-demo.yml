@@ -1,0 +1,9 @@
+# Public demo values. Never use this profile outside your own machine.
+CASEBOOK_KEY_SHA256: 10fe4f1d7d65de053d0403c2b8d54cc6d7884c84bdd71a993d10a9c74b7330e5
+OPERATOR_KEY_SHA256: 4a7c449d22a99026fac16a47621ff68792ff589f72334ea3950ce186a5615e9a
+DB_URL: jdbc:h2:mem:shop;DB_CLOSE_DELAY=-1
+DB_USER: sa
+DB_PASSWORD: ""
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level %msg %kvp%n%ex"

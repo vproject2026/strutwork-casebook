@@ -1,0 +1,7 @@
+target/
+data/
+.run/
+.idea/
+*.iml
+.vscode/
+node_modules/

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reference", "recordId", "reason"],
+  "properties": {
+    "reference": { "type": "string", "pattern": "^[A-Z0-9-]{1,40}$" },
+    "recordId": { "type": "string", "pattern": "^r[0-9]{1,9}$" },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 500, "pattern": "\\S" }
+  }
+}

@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package strutwork.v1;
+
+option java_multiple_files = true;
+option java_package = "dev.strutwork.grpc.proto";
+
+// Generic entry point. Credentials and trace ids travel as metadata: x-api-key, x-trace-id, x-strutwork-user, idempotency-key.
+service StrutworkGateway {
+  rpc Invoke(InvokeRequest) returns (InvokeResponse);
+}
+
+message InvokeRequest {
+  string service_id = 1;
+  bytes json_body = 2;
+  bool refresh = 3;
+}
+
+message InvokeResponse {
+  string service_id = 1;
+  string trace_id = 2;
+  int32 status = 3;
+  string code = 4;
+  string message = 5;
+  bytes json_body = 6;
+  map<string, string> meta = 7;
+}

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casebook</title>
+<meta name="description" content="Why an order, its payment and its stock disagree, and the evidence for it.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#case">Skip to the case</a>
+<header>
+  <h1>Casebook</h1>
+  <p>Do the order, payment and stock systems agree?</p>
+</header>
+<nav aria-label="Orders" id="orders"></nav>
+<main id="case" tabindex="-1">
+  <section class="verdict" aria-live="polite">
+    <div class="state"><span class="dot" id="dot"></span><span id="state"></span></div>
+    <h2 id="verdict"></h2>
+    <p id="summary"></p>
+    <p id="advice" class="advice"></p>
+    <p id="previous" class="muted"></p>
+    <div class="actions">
+      <button class="primary" id="investigate">Investigate</button>
+      <span class="muted" id="note" role="status"></span>
+    </div>
+  </section>
+
+  <section aria-labelledby="evidence-title">
+    <h2 id="evidence-title">What each system says</h2>
+    <div class="evidence" id="evidence"></div>
+  </section>
+
+  <section aria-labelledby="records-title">
+    <h2 id="records-title">Case file</h2>
+    <p class="muted" id="records-note"></p>
+    <ol class="records" id="records"></ol>
+  </section>
+
+  <section class="world" aria-labelledby="world-title">
+    <h2 id="world-title">Change the demo shop</h2>
+    <p class="muted">Casebook never changes these systems. These buttons play the people who do.</p>
+    <div class="actions">
+      <button id="fix">Fix this order</button>
+      <button id="refund">Refund its payment</button>
+      <button id="reset">Restore this order</button>
+      <button id="outage" aria-pressed="false">Take payments offline</button>
+    </div>
+  </section>
+</main>
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <form method="dialog">
+    <h2 id="dialog-title"></h2>
+    <label for="reason">Reason</label>
+    <textarea id="reason" rows="3" maxlength="500" required></textarea>
+    <div class="actions">
+      <button class="primary" value="send" id="dialog-send">Send</button>
+      <button value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

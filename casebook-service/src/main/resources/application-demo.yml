@@ -1,0 +1,36 @@
+# Public demo values. Never use this profile outside your own machine.
+INVESTIGATOR_KEY_SHA256: d8f74cebbe091e6ea83016be9a1b20ad97778486ce95c6db52ac1365ba0ceef3
+AGENT_KEY_SHA256: 8cfbbed0d818a803eddf3db2193bd492460b2db9999d03775a023dd8f90d04a6
+MCP_ENABLED: true
+CIRCUIT_OPEN_FOR: 3s
+SHOP_URL: http://localhost:8081
+ORDERS_URL: ${SHOP_URL}
+ORDERS_KEY: demo-casebook-key
+PAYMENTS_URL: ${SHOP_URL}
+PAYMENTS_KEY: demo-casebook-key
+STOCK_URL: ${SHOP_URL}
+STOCK_KEY: demo-casebook-key
+spring:
+  web:
+    resources:
+      add-mappings: true
+      static-locations: classpath:demo-page/
+strutwork:
+  orchestration:
+    locations: classpath*:orchestrations/**/*.xml
+  security:
+    api-keys:
+      - principal: investigator
+        roles: [INVESTIGATOR, DEMO]
+        sha256: ${INVESTIGATOR_KEY_SHA256}
+      - principal: case-agent
+        roles: [CASE_READ]
+        requests-per-minute: 60
+        sha256: ${AGENT_KEY_SHA256}
+  remotes:
+    demo-operator:
+      address: ${SHOP_URL}
+      credential: demo-operator-key
+logging:
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%X{traceId:-}] %msg %kvp%n%ex"

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reference", "action"],
+  "properties": {
+    "reference": { "type": "string", "pattern": "^[A-Z0-9-]{1,40}$" },
+    "action": { "enum": ["FIX", "REFUND", "RESET"] }
+  }
+}

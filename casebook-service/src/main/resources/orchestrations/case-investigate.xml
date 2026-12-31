@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<orchestration xmlns="urn:strutwork:orchestration:1" service="case.investigate">
+  <steps>
+    <call id="begin" service="case.begin">
+      <map to="reference" from="request.reference"/>
+    </call>
+    <!-- Optional: a system that does not answer leaves its result out, and the last step sees that it is missing. -->
+    <parallel>
+      <call id="order" service="order.status" protocol="remote" target="orders" idempotent="true" optional="true">
+        <map to="reference" from="request.reference"/>
+      </call>
+      <call id="payment" service="payment.status" protocol="remote" target="payments" idempotent="true" optional="true">
+        <map to="reference" from="request.reference"/>
+      </call>
+      <call id="stock" service="stock.reservation" protocol="remote" target="stock" idempotent="true" optional="true">
+        <map to="reference" from="request.reference"/>
+      </call>
+    </parallel>
+    <call id="case" service="case.update">
+      <map to="reference" from="request.reference"/>
+      <map to="ticket" from="steps.begin.number"/>
+      <map to="order" from="steps.order"/>
+      <map to="payment" from="steps.payment"/>
+      <map to="stock" from="steps.stock"/>
+    </call>
+  </steps>
+  <response>
+    <map to="reference" from="steps.case.reference"/>
+    <map to="state" from="steps.case.state"/>
+    <map to="verdicts" from="steps.case.verdicts"/>
+    <map to="previousVerdicts" from="steps.case.previousVerdicts"/>
+    <map to="summary" from="steps.case.summary"/>
+    <map to="advice" from="steps.case.advice"/>
+    <map to="unreachable" from="steps.case.unreachable"/>
+    <map to="evidenceVerified" from="steps.case.evidenceVerified"/>
+    <map to="revision" from="steps.case.revision"/>
+    <map to="records" from="steps.case.records"/>
+  </response>
+</orchestration>

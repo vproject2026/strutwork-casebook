@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<orchestration xmlns="urn:strutwork:orchestration:1" service="demo.outage">
+  <steps>
+    <call id="shop" service="demo.outage" protocol="remote" target="demo-operator">
+      <map to="source" from="request.source"/>
+      <map to="down" from="request.down"/>
+    </call>
+  </steps>
+  <response>
+    <map to="source" from="steps.shop.source"/>
+    <map to="down" from="steps.shop.down"/>
+  </response>
+</orchestration>

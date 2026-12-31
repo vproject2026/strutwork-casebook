@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: shop-service
+  threads:
+    virtual:
+      enabled: true
+server:
+  address: ${BIND_ADDRESS:127.0.0.1}
+  port: ${PORT:8081}
+  shutdown: graceful
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+strutwork:
+  security:
+    api-keys:
+      - principal: casebook
+        roles: [SHOP_READ]
+        sha256: ${CASEBOOK_KEY_SHA256}
+      # Only useful with the demo profile, which adds the services that change data.
+      - principal: demo-operator
+        roles: [SHOP_READ, DEMO]
+        sha256: ${OPERATOR_KEY_SHA256:}
+  databases:
+    shop:
+      url: ${DB_URL}
+      username: ${DB_USER}
+      password: ${DB_PASSWORD}
+      migrations: classpath:db/shop

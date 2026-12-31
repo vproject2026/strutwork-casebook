@@ -1,0 +1,8 @@
+dev.strutwork.boot.StrutworkCoreAutoConfiguration
+dev.strutwork.boot.StrutworkRedisAutoConfiguration
+dev.strutwork.boot.StrutworkOrchestrationAutoConfiguration
+dev.strutwork.boot.StrutworkDataAutoConfiguration
+dev.strutwork.boot.StrutworkMessagingAutoConfiguration
+dev.strutwork.boot.StrutworkRestAutoConfiguration
+dev.strutwork.boot.StrutworkGrpcAutoConfiguration
+dev.strutwork.boot.StrutworkMcpAutoConfiguration

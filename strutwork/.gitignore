@@ -1,0 +1,8 @@
+target/
+testing/.tools/
+testing/.work/
+__pycache__/
+.idea/
+*.iml
+.vscode/
+.env

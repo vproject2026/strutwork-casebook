@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<orchestration xmlns="urn:strutwork:orchestration:1" service="t.both">
+  <steps>
+    <parallel>
+      <call id="rest" service="t.echo" protocol="remote" target="self-rest"><map to="card" from="request.card"/></call>
+      <call id="grpc" service="t.echo" protocol="remote" target="self-grpc"><map to="card" from="request.card"/></call>
+    </parallel>
+  </steps>
+  <response>
+    <map to="rest" from="steps.rest"/>
+    <map to="grpc" from="steps.grpc"/>
+  </response>
+</orchestration>
