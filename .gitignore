@@ -1,6 +1,6 @@
 target/
-data/
-.run/
+/data/
+/.run/
 .idea/
 *.iml
 .vscode/
