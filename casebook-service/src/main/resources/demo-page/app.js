@@ -2,11 +2,18 @@
 
 // The public demo key. This page is only served in the demo profile.
 const KEY = "demo-investigator-key";
-const ORDERS = [
+// Shown when Casebook is set up for the demo shop.
+const SHOP_ORDERS = [
   ["ORD-1001", "Went through normally"],
   ["ORD-1002", "Crashed after the charge"],
   ["ORD-1003", "Cancelled half-way"],
   ["ORD-1004", "Charged the wrong amount"],
+];
+// Shown when it is set up for the hotel example.
+const BOOKINGS = [
+  ["bk-1", "Went through normally"],
+  ["bk-2", "Never invoiced"],
+  ["bk-3", "Cancelled after payment"],
 ];
 const VERDICTS = {
   CONSISTENT: "Everything agrees",
@@ -23,7 +30,9 @@ const HEADLINES = {
   INCONCLUSIVE: "Not enough evidence", UNDER_REVIEW: "Someone has to look", REOPENED: "The decision no longer stands",
 };
 const $ = (id) => document.getElementById(id);
-let selected = "ORD-1002";
+let cases = [];
+let systems = [];
+let selected = "";
 let shown = "";
 let busy = false;
 let paymentsDown = false;
@@ -44,8 +53,11 @@ function element(tag, className, text) {
   return node;
 }
 
+const sentence = (text) => text[0].toUpperCase() + text.slice(1).toLowerCase();
+const list = (names) => `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
 function showOrders() {
-  $("orders").replaceChildren(...ORDERS.map(([reference, story]) => {
+  $("orders").replaceChildren(...cases.map(([reference, story]) => {
     const button = element("button", "", reference);
     button.append(element("small", "", story));
     button.setAttribute("aria-current", String(reference === selected));
@@ -59,25 +71,24 @@ function show(view) {
   if (key === shown) return;
   shown = key;
   const decided = view?.state === "DECIDED";
-  const names = (codes) => codes.map((code) => VERDICTS[code] ?? code).join(", ");
+  const names = (codes) => codes.map((code) => VERDICTS[code] ?? sentence(code.replaceAll("_", " "))).join(", ");
   $("dot").className = "dot " + (!view ? "" : !decided ? "wait" : view.verdicts.includes("CONSISTENT") ? "good" : "bad");
   $("state").textContent = view ? `${selected}: ${STATES[view.state]}` : selected;
   $("verdict").textContent = !view ? "Not investigated yet" : decided ? names(view.verdicts) : HEADLINES[view.state];
-  $("summary").textContent = view ? view.summary : "Investigate to ask the three systems and open a case file.";
+  $("summary").textContent = view ? view.summary : `Investigate to ask the ${list(systems)} systems and open a case file.`;
   $("advice").textContent = view ? view.advice.join(" ") : "";
   $("previous").textContent = view?.previousVerdicts.length ? `Last decision: ${names(view.previousVerdicts)}` : "";
 
   const records = view?.records ?? [];
   const inUse = (record) => record.status !== "withdrawn" && record.status !== "resolved";
-  $("evidence").replaceChildren(...["order", "payment", "stock"].map((source) => {
+  $("evidence").replaceChildren(...systems.map((source) => {
     const card = element("article");
     card.append(element("h3", "", source[0].toUpperCase() + source.slice(1)));
     const record = records.find((r) => r.type === "observation" && inUse(r) && r.evidenceFile.includes(`/${source}-`));
     const silent = view?.unreachable.includes(source);
     const fact = record ? JSON.parse(record.quote) : null;
-    card.append(element("strong", "", silent ? "No answer" : !fact ? "Not asked yet" : fact.found ? fact.status[0] + fact.status.slice(1).toLowerCase() : "No record"));
-    if (fact?.amountCents != null) card.append(element("span", "", (fact.amountCents / 100).toFixed(2)));
-    if (fact?.quantity != null) card.append(element("span", "", `${fact.quantity} × ${fact.sku}`));
+    card.append(element("strong", "", silent ? "No answer" : !fact ? "Not asked yet" : !fact.found ? "No record" : fact.status ? sentence(String(fact.status)) : "On record"));
+    for (const line of facts(fact ?? {})) card.append(element("span", "", line));
     if (record) card.append(element("span", "muted", `${silent ? "Last known, " : ""}${record.id}, ${record.evidenceCheck === "verified" ? "matches its evidence file" : "does not match its evidence file"}`));
     return card;
   }));
@@ -104,6 +115,15 @@ function show(view) {
     }
     return row;
   }));
+}
+
+/** Every configured field except the status, which is the card's title. */
+function facts({ found, status, amountCents, quantity, sku, ...others }) {
+  const lines = [];
+  if (amountCents != null) lines.push((amountCents / 100).toFixed(2));
+  if (quantity != null) lines.push(`${quantity} × ${sku}`);
+  for (const [name, value] of Object.entries(others)) if (value != null) lines.push(`${name}: ${value}`);
+  return lines;
 }
 
 function action(label, record, service) {
@@ -184,8 +204,40 @@ $("outage").onclick = () => run(async () => {
   return paymentsDown ? "Payments are offline. Investigate to see how the case copes." : "Payments are back. Investigate again in a few seconds.";
 });
 
-showOrders();
-show(null);
-load();
-// Other agents can write to the same board, so the page keeps looking.
-setInterval(() => { if (!busy && !document.hidden) load(); }, 3000);
+$("open").onsubmit = (event) => {
+  event.preventDefault();
+  const reference = $("reference").value.trim();
+  if (!cases.some(([known]) => known === reference)) cases.push([reference, "Opened by you"]);
+  $("reference").value = "";
+  selected = reference;
+  shown = "";
+  note("");
+  showOrders();
+  show(null);
+  $("investigate").disabled = false;
+  load();
+};
+
+/** The page fits itself to whatever systems this Casebook is set up with. */
+async function start() {
+  try {
+    ({ systems } = await call("case.about", {}));
+  } catch {
+    $("verdict").textContent = "Casebook cannot be reached. Reload to try again.";
+    return;
+  }
+  const names = systems.join();
+  const isShop = names === "order,payment,stock";
+  cases = isShop ? [...SHOP_ORDERS] : names === "booking,invoice" ? [...BOOKINGS] : [];
+  selected = isShop ? "ORD-1002" : cases[0]?.[0] ?? "";
+  $("question").textContent = `Do the ${list(systems)} systems agree?`;
+  $("shop").hidden = !isShop;
+  $("investigate").disabled = !selected;
+  showOrders();
+  show(null);
+  if (!selected) $("verdict").textContent = "Open a case to begin";
+  else load();
+  // Other agents can write to the same board, so the page keeps looking.
+  setInterval(() => { if (selected && !busy && !document.hidden) load(); }, 3000);
+}
+start();

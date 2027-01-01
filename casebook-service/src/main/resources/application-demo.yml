@@ -4,12 +4,6 @@ AGENT_KEY_SHA256: 8cfbbed0d818a803eddf3db2193bd492460b2db9999d03775a023dd8f90d04
 MCP_ENABLED: true
 CIRCUIT_OPEN_FOR: 3s
 SHOP_URL: http://localhost:8081
-ORDERS_URL: ${SHOP_URL}
-ORDERS_KEY: demo-casebook-key
-PAYMENTS_URL: ${SHOP_URL}
-PAYMENTS_KEY: demo-casebook-key
-STOCK_URL: ${SHOP_URL}
-STOCK_KEY: demo-casebook-key
 spring:
   web:
     resources:

@@ -11,5 +11,6 @@
     <module>strutwork</module>
     <module>shop-service</module>
     <module>casebook-service</module>
+    <module>examples/bookings-service</module>
   </modules>
 </project>

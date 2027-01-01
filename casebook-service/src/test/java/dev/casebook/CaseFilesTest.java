@@ -2,6 +2,7 @@ package dev.casebook;
 
 import dev.casebook.CaseView.Entry;
 import dev.casebook.CaseView.State;
+import dev.casebook.CasebookSettings.RuleSettings;
 import dev.strutwork.core.error.BusinessException;
 import dev.strutwork.core.model.ExecutionContext;
 import dev.strutwork.core.model.Principal;
@@ -11,7 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +37,8 @@ class CaseFilesTest {
     private static final String RESERVED = "{\"found\":true,\"status\":\"RESERVED\",\"quantity\":1}";
     private static final String RELEASED = "{\"found\":true,\"status\":\"RELEASED\",\"quantity\":1}";
     private static final String NOTHING = "{\"found\":false,\"status\":null}";
+
+    private static final CasebookSettings SHOP = Examples.load("shop.yml");
 
     @TempDir
     private Path directory;
@@ -182,6 +185,42 @@ class CaseFilesTest {
         assertThatThrownBy(() -> cases.view("A", context())).isInstanceOf(BusinessException.class);
     }
 
+    @Test
+    void aChangedRuleReplacesTheFindingItOnceMade() {
+        investigate("A", NOTHING, CAPTURED, RELEASED);
+        List<RuleSettings> rules = SHOP.rules().stream().map(rule -> new RuleSettings(rule.code(), rule.systems(), rule.when(), rule.says(), "Call the customer.")).toList();
+        cases = newCases(new CasebookSettings(SHOP.systems(), rules));
+        CaseView view = investigate("A", NOTHING, CAPTURED, RELEASED);
+        assertThat(view.advice()).containsExactly("Call the customer.");
+        assertThat(active(view, "decision")).hasSize(1);
+        assertThat(investigate("A", NOTHING, CAPTURED, RELEASED)).isEqualTo(view);
+    }
+
+    @Test
+    void aSystemThatIsNoLongerConfiguredStopsCounting() {
+        investigate("A", PLACED, CAPTURED, null);
+        investigate("A", PLACED, CAPTURED, RELEASED);
+        investigate("A", PLACED, CAPTURED, null);
+        cases = newCases(new CasebookSettings(SHOP.systems().subList(0, 2), SHOP.rules().subList(0, 3)));
+        Map<String, JsonNode> answers = answers(PLACED, CAPTURED, null);
+        CaseView view = cases.update("A", cases.takeTicket(), answers, context());
+        assertThat(view.verdicts()).containsExactly("CONSISTENT");
+        assertThat(view.unreachable()).isEmpty();
+        assertThat(active(view, "observation")).hasSize(2);
+    }
+
+    @Test
+    void referencesThatDifferOnlyInCaseHaveTheirOwnBoards() {
+        investigate("a", PLACED, CAPTURED, RESERVED);
+        assertThat(investigate("A", NOTHING, CAPTURED, RELEASED).verdicts()).containsExactly("CHARGED_WITHOUT_ORDER");
+        assertThat(cases.view("a", context()).verdicts()).containsExactly("CONSISTENT");
+        try (Stream<Path> files = Files.list(settings.evidenceDir())) {
+            assertThat(files.map(file -> file.getFileName().toString().toLowerCase()).distinct()).hasSize(2);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     /**
      * Stops at every single write in turn, both just before it and just after it, then investigates again.
      * The case must end exactly like one that was never interrupted, with nothing recorded twice.
@@ -222,19 +261,24 @@ class CaseFilesTest {
     }
 
     private CaseFiles newCases() {
-        return new CaseFiles(ledger, List.of(new PaymentInvestigator(), new StockInvestigator()), settings);
+        return newCases(SHOP);
+    }
+
+    private CaseFiles newCases(CasebookSettings casebook) {
+        return new CaseFiles(ledger, List.of(new ConfiguredRules(casebook)), casebook, settings);
     }
 
     private CaseView investigate(String reference, String order, String payment, String stock) {
         return cases.update(reference, cases.takeTicket(), answers(order, payment, stock), context());
     }
 
-    private static Map<Source, JsonNode> answers(String order, String payment, String stock) {
-        Map<Source, JsonNode> answers = new EnumMap<>(Source.class);
+    private static Map<String, JsonNode> answers(String order, String payment, String stock) {
+        Map<String, JsonNode> answers = new LinkedHashMap<>();
         String[] texts = {order, payment, stock};
-        for (Source source : Source.values()) {
-            if (texts[source.ordinal()] != null) {
-                answers.put(source, JsonMapper.shared().readTree(texts[source.ordinal()]));
+        List<String> systems = SHOP.systemIds();
+        for (int i = 0; i < texts.length; i++) {
+            if (texts[i] != null) {
+                answers.put(systems.get(i), JsonMapper.shared().readTree(texts[i]));
             }
         }
         return answers;

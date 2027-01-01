@@ -17,7 +17,7 @@ class GetCaseService extends LogicService<GetCaseService.Query, CaseView> {
     GetCaseService(CaseFiles cases) {
         super(ServiceDescriptor.of("case.get", Query.class, CaseView.class).exposed().roles("INVESTIGATOR", "CASE_READ")
                 .schema("schemas/reference.json").readOnly()
-                .tool("Returns the case file of one order: the verdict, the advice, and every record with its evidence. Needs the order reference.")
+                .tool("Returns the case file of one reference, such as an order number: the verdict, the advice, and every record with its evidence. Needs the reference.")
                 .build());
         this.cases = cases;
     }

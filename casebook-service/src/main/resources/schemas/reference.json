@@ -3,5 +3,5 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["reference"],
-  "properties": { "reference": { "type": "string", "pattern": "^[A-Z0-9-]{1,40}$" } }
+  "properties": { "reference": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,42}$" } }
 }

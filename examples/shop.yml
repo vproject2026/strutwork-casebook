@@ -1,0 +1,55 @@
+# The demo shop: three systems and five mismatches. Started by ./demo.sh
+casebook:
+  systems:
+    # These answer a POST with {"head": ..., "body": {"found": ..., "status": ...}}.
+    - id: order
+      url: ${ORDERS_URL:${SHOP_URL}}
+      method: POST
+      path: /api/v1/services/order.status
+      headers: { x-api-key: "${ORDERS_KEY:demo-casebook-key}" }
+      body: '{"reference":"{reference}"}'
+      found: /body/found
+      fields: { status: /body/status, amountCents: /body/amountCents }
+    - id: payment
+      url: ${PAYMENTS_URL:${SHOP_URL}}
+      method: POST
+      path: /api/v1/services/payment.status
+      headers: { x-api-key: "${PAYMENTS_KEY:demo-casebook-key}" }
+      body: '{"reference":"{reference}"}'
+      found: /body/found
+      fields: { status: /body/status, amountCents: /body/amountCents }
+    - id: stock
+      url: ${STOCK_URL:${SHOP_URL}}
+      method: POST
+      path: /api/v1/services/stock.reservation
+      headers: { x-api-key: "${STOCK_KEY:demo-casebook-key}" }
+      body: '{"reference":"{reference}"}'
+      found: /body/found
+      fields: { status: /body/status, sku: /body/sku, quantity: /body/quantity }
+
+  rules:
+    - code: CHARGED_WITHOUT_ORDER
+      systems: [order, payment]
+      when: payment.status == 'CAPTURED' and order.status != 'PLACED'
+      says: The customer paid {#money(payment.amountCents)}, but {order.says}.
+      advice: Refund {#money(payment.amountCents)}, or restore the order if the customer still wants it.
+    - code: ORDER_WITHOUT_PAYMENT
+      systems: [order, payment]
+      when: order.status == 'PLACED' and payment.status != 'CAPTURED'
+      says: The order is placed, but {payment.says}.
+      advice: Hold the shipment. Collect {#money(order.amountCents)} or cancel the order.
+    - code: AMOUNT_MISMATCH
+      systems: [order, payment]
+      when: order.status == 'PLACED' and payment.status == 'CAPTURED' and order.amountCents != payment.amountCents
+      says: The order is for {#money(order.amountCents)}, but {#money(payment.amountCents)} was captured.
+      advice: "{payment.amountCents < order.amountCents ? 'Collect the missing ' + #money(order.amountCents - payment.amountCents) : 'Refund the extra ' + #money(payment.amountCents - order.amountCents)}."
+    - code: STOCK_LEAK
+      systems: [order, stock]
+      when: stock.status == 'RESERVED' and order.status != 'PLACED'
+      says: Stock is still reserved, but {order.says}.
+      advice: Release the reservation so the goods can be sold.
+    - code: ORDER_WITHOUT_STOCK
+      systems: [order, stock]
+      when: order.status == 'PLACED' and stock.status != 'RESERVED'
+      says: The order is placed, but {stock.says}.
+      advice: Reserve the goods again before promising a delivery date.

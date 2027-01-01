@@ -1,0 +1,32 @@
+# A hotel: two endpoints of an ordinary Spring Boot service. Started by ./demo.sh bookings
+casebook:
+  systems:
+    - id: booking
+      url: ${BOOKINGS_URL:http://localhost:8082}
+      path: /bookings/{reference}
+      notFoundText: BOOKING_NOT_FOUND
+      fields: { status: /state, total: /price/total, currency: /price/currency }
+    - id: invoice
+      url: ${BOOKINGS_URL:http://localhost:8082}
+      path: /invoices
+      query: { bookingId: "{reference}" }
+      # The answer is a list. No first element means no invoice.
+      found: /0
+      fields: { status: /0/state, amount: /0/amount }
+
+  rules:
+    - code: STAY_NOT_INVOICED
+      systems: [booking, invoice]
+      when: booking.status == 'CONFIRMED' and !invoice.found
+      says: The booking is confirmed, but {invoice.says}.
+      advice: Send an invoice for {booking.total} {booking.currency}.
+    - code: PAID_BUT_CANCELLED
+      systems: [booking, invoice]
+      when: booking.status == 'CANCELLED' and invoice.status == 'PAID'
+      says: The guest paid {invoice.amount}, but {booking.says}.
+      advice: Refund {invoice.amount} {booking.currency}, or confirm the booking again.
+    - code: INVOICE_AMOUNT_WRONG
+      systems: [booking, invoice]
+      when: booking.found and invoice.found and booking.total != invoice.amount
+      says: The booking costs {booking.total}, but the invoice says {invoice.amount}.
+      advice: Correct the invoice.

@@ -3,24 +3,19 @@ package dev.casebook;
 import java.util.Map;
 import tools.jackson.databind.JsonNode;
 
-/** What each source system said about one order. Only complete evidence is examined: a silent system is never read as "no". */
-record Evidence(Map<Source, JsonNode> facts) {
+/** What each system said about one reference. Only complete evidence is examined: a silent system is never read as "no". */
+record Evidence(Map<String, JsonNode> facts) {
 
-    boolean has(Source source, String status) {
-        return status.equals(facts.get(source).path("status").asString(""));
-    }
-
-    boolean isKnown(Source source) {
-        return facts.get(source).path("found").asBoolean(false);
-    }
-
-    long amountCents(Source source) {
-        return facts.get(source).path("amountCents").asLong(0);
+    boolean isKnown(String system) {
+        return facts.get(system).path("found").asBoolean(false);
     }
 
     /** Words for a finding, such as "the order system has no record of it". */
-    String say(Source source) {
-        return isKnown(source) ? "the " + source.id() + " is " + facts.get(source).path("status").asString("in an unknown state")
-                : "the " + source.id() + " system has no record of it";
+    String say(String system) {
+        if (!isKnown(system)) {
+            return "the " + system + " system has no record of it";
+        }
+        String status = facts.get(system).path("status").asString("");
+        return status.isEmpty() ? "the " + system + " system has a record of it" : "the " + system + " is " + status;
     }
 }

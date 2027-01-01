@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Casebook</title>
-<meta name="description" content="Why an order, its payment and its stock disagree, and the evidence for it.">
+<meta name="description" content="Why systems disagree, and the evidence for it.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <script src="app.js" defer></script>
@@ -13,9 +13,16 @@
 <a class="skip" href="#case">Skip to the case</a>
 <header>
   <h1>Casebook</h1>
-  <p>Do the order, payment and stock systems agree?</p>
+  <p id="question">&nbsp;</p>
 </header>
-<nav aria-label="Orders" id="orders"></nav>
+<nav aria-label="Cases">
+  <div id="orders"></div>
+  <form id="open">
+    <label for="reference">Open another case</label>
+    <input id="reference" required pattern="[A-Za-z0-9_\-]{1,42}" title="Letters, digits, - and _" autocomplete="off" placeholder="Reference">
+    <button>Open</button>
+  </form>
+</nav>
 <main id="case" tabindex="-1">
   <section class="verdict" aria-live="polite">
     <div class="state"><span class="dot" id="dot"></span><span id="state"></span></div>
@@ -40,7 +47,7 @@
     <ol class="records" id="records"></ol>
   </section>
 
-  <section class="world" aria-labelledby="world-title">
+  <section class="world" id="shop" hidden aria-labelledby="world-title">
     <h2 id="world-title">Change the demo shop</h2>
     <p class="muted">Casebook never changes these systems. These buttons play the people who do.</p>
     <div class="actions">

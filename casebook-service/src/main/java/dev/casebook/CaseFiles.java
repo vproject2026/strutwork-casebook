@@ -21,6 +21,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -46,12 +47,14 @@ class CaseFiles {
 
     private static final List<String> CONSTRAINTS = List.of(
             "Never treat a system that did not answer as a system that said no",
-            "Every observation quotes the exact answer of its source system",
+            "Every observation quotes what its source system answered",
             "Recommend only: never change a source system");
+    static final String CONSISTENT = "CONSISTENT";
     private static final int REMEMBERED_RUNS = 10_000;
 
     private final Ledger ledger;
     private final List<Investigator> investigators;
+    private final List<String> systems;
     private final Path evidenceDir;
     private final JsonMapper canonical = JsonMapper.builder().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();
     private final ReentrantLock[] locks = IntStream.range(0, 64).mapToObj(i -> new ReentrantLock()).toArray(ReentrantLock[]::new);
@@ -63,9 +66,10 @@ class CaseFiles {
         }
     });
 
-    CaseFiles(Ledger ledger, List<Investigator> investigators, BlackboardSettings settings) {
+    CaseFiles(Ledger ledger, List<Investigator> investigators, CasebookSettings casebook, BlackboardSettings settings) {
         this.ledger = ledger;
         this.investigators = List.copyOf(investigators);
+        this.systems = casebook.systemIds();
         this.evidenceDir = settings.evidenceDir();
     }
 
@@ -76,23 +80,23 @@ class CaseFiles {
 
     CaseView view(String reference, ExecutionContext context) {
         String board = boardId(reference);
-        Board now = ledger.read(board, context).orElseThrow(() -> BusinessException.notFound("NO_CASE", "This order has not been investigated"));
+        Board now = ledger.read(board, context).orElseThrow(() -> BusinessException.notFound("NO_CASE", "This reference has not been investigated"));
         return describe(reference, now, ledger.verify(board, context));
     }
 
     /** @param answers one entry for each system that answered; a missing one was unreachable */
-    CaseView update(String reference, long ticket, Map<Source, JsonNode> answers, ExecutionContext context) {
+    CaseView update(String reference, long ticket, Map<String, JsonNode> answers, ExecutionContext context) {
         String board = boardId(reference);
         return locked(board, context, () -> {
             if (newestRun.getOrDefault(board, 0L) > ticket) {
                 return view(reference, context);
             }
-            boolean complete = answers.size() == Source.values().length;
+            boolean complete = answers.size() == systems.size();
             if (complete && answers.values().stream().noneMatch(fact -> fact.path("found").asBoolean(false))
                     && ledger.read(board, context).isEmpty()) {
-                throw BusinessException.notFound("UNKNOWN_ORDER", "None of the systems knows this order");
+                throw BusinessException.notFound("UNKNOWN_REFERENCE", "None of the systems knows this reference");
             }
-            ledger.open(board, "Do the order, payment and stock systems agree about " + reference + "?", CONSTRAINTS, context);
+            ledger.open(board, "Do the " + names() + " systems agree about " + reference + "?", CONSTRAINTS, context);
             Run run = new Run(board, reference, context);
             run.recordFacts(answers);
             run.withdrawUnfoundedFindings();
@@ -108,7 +112,7 @@ class CaseFiles {
     CaseView challenge(String reference, String recordId, String reason, ExecutionContext context) {
         String board = boardId(reference);
         return locked(board, context, () -> {
-            Board now = ledger.read(board, context).orElseThrow(() -> BusinessException.notFound("NO_CASE", "This order has not been investigated"));
+            Board now = ledger.read(board, context).orElseThrow(() -> BusinessException.notFound("NO_CASE", "This reference has not been investigated"));
             Item target = now.find(recordId).filter(item -> item.status().equals("active") && Set.of("observation", "claim", "decision").contains(item.type()))
                     .orElseThrow(() -> new BusinessException("NOT_CHALLENGEABLE", "Only an active observation, claim or decision can be challenged"));
             ledger.write(board, "challenge:" + target.id() + ":" + now.revision(),
@@ -121,7 +125,7 @@ class CaseFiles {
     CaseView answer(String reference, String challengeId, String reason, ExecutionContext context) {
         String board = boardId(reference);
         return locked(board, context, () -> {
-            Board now = ledger.read(board, context).orElseThrow(() -> BusinessException.notFound("NO_CASE", "This order has not been investigated"));
+            Board now = ledger.read(board, context).orElseThrow(() -> BusinessException.notFound("NO_CASE", "This reference has not been investigated"));
             now.find(challengeId).filter(item -> item.type().equals("challenge") && item.isCurrent())
                     .orElseThrow(() -> new BusinessException("NOT_OPEN", "This is not an open challenge"));
             ledger.write(board, "answer:" + challengeId, Map.of("action", "resolve", "record_id", challengeId, "content", reason), context);
@@ -144,8 +148,9 @@ class CaseFiles {
             refresh();
         }
 
-        void recordFacts(Map<Source, JsonNode> answers) {
-            for (Source source : Source.values()) {
+        void recordFacts(Map<String, JsonNode> answers) {
+            retireUnknownSystems();
+            for (String source : systems) {
                 JsonNode answer = answers.get(source);
                 if (answer == null) {
                     openQuestion(source);
@@ -157,24 +162,35 @@ class CaseFiles {
             refresh();
         }
 
-        private void openQuestion(Source source) {
-            String anchor = Anchors.UNREACHABLE + source.id();
-            if (now.current("question", anchor).isEmpty()) {
-                write("question:" + source.id() + ":" + now.lastId("question", anchor), Map.of("type", "question", "anchors", List.of(anchor),
-                        "content", "What does the " + source.id() + " system say? It did not answer."));
+        /** The configuration may have lost a system since the last run. What it said no longer counts. */
+        private void retireUnknownSystems() {
+            for (Item item : now.records()) {
+                if (item.isCurrent() && item.type().equals("observation") && item.anchored(Anchors.SOURCE).filter(id -> !systems.contains(id)).isPresent()) {
+                    withdraw(item);
+                } else if (item.isCurrent() && item.type().equals("question") && item.anchored(Anchors.UNREACHABLE).filter(id -> !systems.contains(id)).isPresent()) {
+                    write("retired:" + item.id(), Map.of("action", "resolve", "record_id", item.id(), "content", "This system is no longer asked."));
+                }
             }
         }
 
-        private void closeQuestion(Source source) {
-            now.current("question", Anchors.UNREACHABLE + source.id()).ifPresent(question ->
-                    write("answered:" + question.id(), Map.of("action", "resolve", "record_id", question.id(),
-                            "content", "The " + source.id() + " system answers again.")));
+        private void openQuestion(String source) {
+            String anchor = Anchors.UNREACHABLE + source;
+            if (now.current("question", anchor).isEmpty()) {
+                write("question:" + source + ":" + now.lastId("question", anchor), Map.of("type", "question", "anchors", List.of(anchor),
+                        "content", "What does the " + source + " system say? It did not answer."));
+            }
         }
 
-        private void recordFact(Source source, JsonNode answer) {
+        private void closeQuestion(String source) {
+            now.current("question", Anchors.UNREACHABLE + source).ifPresent(question ->
+                    write("answered:" + question.id(), Map.of("action", "resolve", "record_id", question.id(),
+                            "content", "The " + source + " system answers again.")));
+        }
+
+        private void recordFact(String source, JsonNode answer) {
             String quote = canonicalText(answer);
             String hash = hash(quote);
-            String anchor = Anchors.SOURCE + source.id();
+            String anchor = Anchors.SOURCE + source;
             Optional<Item> known = now.current("observation", anchor);
             // Written even when nothing changed: the file must hold what the source says, or its quote stops matching.
             String file = saveEvidence(source, quote, hash);
@@ -190,7 +206,7 @@ class CaseFiles {
             if (!last.equals("none")) {
                 fields.put("links", List.of(Map.of("target_id", last, "kind", "supersedes")));
             }
-            write("observation:" + source.id() + ":" + last + ":" + hash, fields);
+            write("observation:" + source + ":" + last + ":" + hash, fields);
         }
 
         /** A finding goes as soon as one of its facts goes, even if another system is silent and no new finding can be made. */
@@ -209,11 +225,17 @@ class CaseFiles {
 
         List<Finding> recordFindings(Evidence evidence) {
             List<Finding> found = investigators.stream().flatMap(investigator -> investigator.examine(evidence).stream()).toList();
-            Set<String> codes = new LinkedHashSet<>(found.stream().map(Finding::code).toList());
-            findings().stream().filter(claim -> !codes.contains(claim.anchored(Anchors.FINDING).orElse(""))).forEach(this::withdraw);
+            // Compared by text and basis as well, so that a changed rule replaces the finding it once made.
+            Set<String> wanted = new LinkedHashSet<>(found.stream().map(finding -> identity(finding.code(), finding.statement(), basis(finding))).toList());
+            List<Item> outdated = findings().stream()
+                    .filter(claim -> !wanted.contains(identity(claim.anchored(Anchors.FINDING).orElse(""), claim.content(), claim.basis()))).toList();
+            outdated.forEach(this::withdraw);
+            if (!outdated.isEmpty()) {
+                refresh();
+            }
             for (Finding finding : found) {
                 String anchor = Anchors.FINDING + finding.code();
-                List<String> basis = finding.sources().stream().sorted().map(this::observation).toList();
+                List<String> basis = basis(finding);
                 if (now.current("claim", anchor).isEmpty()) {
                     write("claim:" + finding.code() + ":" + now.lastId("claim", anchor) + ":" + String.join(",", basis),
                             Map.of("type", "claim", "standing", "derived", "content", finding.statement(), "anchors", List.of(anchor),
@@ -224,29 +246,41 @@ class CaseFiles {
             return found;
         }
 
+        private List<String> basis(Finding finding) {
+            return systems.stream().filter(finding.systems()::contains).map(this::observation).toList();
+        }
+
+        private static String identity(String code, String statement, List<String> basis) {
+            return String.join("\n", code, statement, basis.toString());
+        }
+
         void decide(List<Finding> found) {
             List<String> basis = new ArrayList<>();
-            for (Source source : Source.values()) {
+            for (String source : systems) {
                 basis.add(observation(source));
             }
             findings().forEach(claim -> basis.add(claim.id()));
             Optional<Item> known = now.current("decision", Anchors.DECISION);
             boolean disputed = known.filter(Item::isDisputed).isPresent()
                     || basis.stream().anyMatch(id -> now.find(id).filter(Item::isDisputed).isPresent());
-            if (disputed || known.filter(item -> item.status().equals("active") && Set.copyOf(item.basis()).equals(Set.copyOf(basis))).isPresent()) {
+            if (disputed) {
                 return;
             }
-            known.ifPresent(this::withdraw);
             List<String> anchors = new ArrayList<>(List.of(Anchors.DECISION));
             String content;
             if (found.isEmpty()) {
-                anchors.add(Anchors.VERDICT + "CONSISTENT");
-                content = "The three systems agree about " + reference + ". Nothing to do.";
+                anchors.add(Anchors.VERDICT + CONSISTENT);
+                content = "The " + names() + " systems agree about " + reference + ". Nothing to do.";
             } else {
                 found.forEach(finding -> anchors.add(Anchors.VERDICT + finding.code()));
                 found.forEach(finding -> anchors.add(Anchors.ADVICE + finding.advice()));
                 content = String.join(" ", found.stream().map(Finding::statement).toList());
             }
+            if (known.filter(item -> item.status().equals("active") && Set.copyOf(item.basis()).equals(Set.copyOf(basis))
+                    && Set.copyOf(item.anchors()).equals(Set.copyOf(anchors))).isPresent()) {
+                return;
+            }
+            known.ifPresent(this::withdraw);
             write("decision:" + now.lastId("decision", Anchors.DECISION) + ":" + hash(String.join(",", basis)),
                     Map.of("type", "decision", "standing", "derived", "content", content, "anchors", anchors, "closure_basis", basis));
         }
@@ -255,9 +289,9 @@ class CaseFiles {
             return now.records().stream().filter(item -> item.type().equals("claim") && item.isCurrent() && item.anchored(Anchors.FINDING).isPresent()).toList();
         }
 
-        private String observation(Source source) {
-            return now.current("observation", Anchors.SOURCE + source.id()).orElseThrow(() -> new SystemException(Outcome.SYSTEM_ERROR,
-                    "BOARD_CHANGED", "Another writer removed the " + source.id() + " observation; investigate again", null)).id();
+        private String observation(String source) {
+            return now.current("observation", Anchors.SOURCE + source).orElseThrow(() -> new SystemException(Outcome.SYSTEM_ERROR,
+                    "BOARD_CHANGED", "Another writer removed the " + source + " observation; investigate again", null)).id();
         }
 
         private void withdraw(Item item) {
@@ -272,10 +306,10 @@ class CaseFiles {
             now = ledger.read(board, context).orElseThrow();
         }
 
-        private String saveEvidence(Source source, String quote, String hash) {
-            String name = board + "/" + source.id() + "-" + hash + ".json";
+        private String saveEvidence(String source, String quote, String hash) {
+            String name = board + "/" + source + "-" + hash + ".json";
             Path file = evidenceDir.resolve(name);
-            String text = "{\"service\":\"" + source.service() + "\",\"reference\":\"" + reference + "\",\"answer\":" + quote + "}\n";
+            String text = "{\"system\":\"" + source + "\",\"reference\":\"" + reference + "\",\"answer\":" + quote + "}\n";
             try {
                 if (!Files.exists(file) || !Files.readString(file).equals(text)) {
                     Files.createDirectories(file.getParent());
@@ -330,8 +364,15 @@ class CaseFiles {
         return item.anchors().stream().filter(anchor -> anchor.startsWith(prefix)).map(anchor -> anchor.substring(prefix.length())).toList();
     }
 
+    /** Some file systems ignore case, so a reference with small letters also gets a hash to stay apart from its look-alikes. */
     private static String boardId(String reference) {
-        return "case-" + reference;
+        String lower = reference.toLowerCase(Locale.ROOT);
+        return "case-" + (reference.equals(reference.toUpperCase(Locale.ROOT)) ? reference : lower + "-" + hash(reference));
+    }
+
+    /** Such as "order, payment and stock". */
+    private String names() {
+        return String.join(", ", systems.subList(0, systems.size() - 1)) + " and " + systems.getLast();
     }
 
     private String canonicalText(JsonNode answer) {
