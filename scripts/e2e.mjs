@@ -51,7 +51,7 @@ async function check(name, work) {
 }
 
 try {
-  await start("shop-service", SHOP);
+  await start("examples/shop-service", SHOP);
   await start("casebook-service", CASEBOOK);
 
   await check("each demo order gets its verdict", async () => {

@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 
 example=${1:-shop}
 case $example in
-  shop) service=shop-service/target/shop-service.jar ready=/actuator/health ;;
+  shop) service=examples/shop-service/target/shop-service.jar ready=/actuator/health ;;
   bookings) service=examples/bookings-service/target/bookings-service.jar ready=/bookings/bk-1 ;;
   *) echo "Usage: ./demo.sh [shop|bookings]" >&2; exit 2 ;;
 esac
@@ -16,7 +16,7 @@ command -v node >/dev/null || { echo "Node.js 18 or later is needed" >&2; exit 1
 
 casebook=casebook-service/target/casebook-service.jar
 # Also after a pull: any source file newer than the last build.
-if [[ ! -f $service || ! -f $casebook || -n $(find casebook-service/src shop-service/src examples/*/src strutwork/*/src -type f -newer "$casebook" -print -quit) ]]; then
+if [[ ! -f $service || ! -f $casebook || -n $(find casebook-service/src examples/*/src vendor/strutwork/*/src -type f -newer "$casebook" -print -quit) ]]; then
   echo "Building (a few minutes the first time)..."
   mvn -q -DskipTests clean package
 fi

@@ -3,8 +3,8 @@ Licensed under the Apache License, Version 2.0 (see LICENSE).
 
 This repository contains copies of two other projects:
 
-strutwork/
-  Strutwork 0.2.0-SNAPSHOT, a microservice framework for Java 21 and Spring Boot. Apache License 2.0 (strutwork/LICENSE).
+vendor/strutwork/
+  Strutwork 0.2.0-SNAPSHOT, a microservice framework for Java 21 and Spring Boot. Apache License 2.0 (vendor/strutwork/LICENSE).
   Taken from the Strutwork repository at commit db457fe.
   Changed: the samples, documentation and load-test tools were left out, and pom.xml no longer lists the samples.
 

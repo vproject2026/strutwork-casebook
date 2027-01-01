@@ -6,7 +6,7 @@
     <groupId>dev.strutwork</groupId>
     <artifactId>strutwork</artifactId>
     <version>0.2.0-SNAPSHOT</version>
-    <relativePath>../strutwork/pom.xml</relativePath>
+    <relativePath>../../vendor/strutwork/pom.xml</relativePath>
   </parent>
   <groupId>dev.casebook</groupId>
   <artifactId>shop-service</artifactId>

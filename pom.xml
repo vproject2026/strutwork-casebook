@@ -8,8 +8,8 @@
   <packaging>pom</packaging>
   <name>Casebook</name>
   <modules>
-    <module>strutwork</module>
-    <module>shop-service</module>
+    <module>vendor/strutwork</module>
+    <module>examples/shop-service</module>
     <module>casebook-service</module>
     <module>examples/bookings-service</module>
   </modules>

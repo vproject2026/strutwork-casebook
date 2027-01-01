@@ -136,11 +136,11 @@ One case can have several verdicts. They come from [`examples/shop.yml`](example
 - A decision lists its observations and claims as its basis. Withdrawing or disputing one reopens the decision. The server does that, not Casebook.
 - Every write carries a key made from the record it follows. A run that dies half-way is finished by the next one, with nothing recorded twice.
 
-**[Strutwork](strutwork)** is the framework Casebook itself is written with. Your services do not need it:
+**Casebook** does the rest:
 
 - Each of your services gets its own time limit, retries and circuit breaker, so an outage of one never closes the way to the others.
-- The Blackboard is an [integration adapter](casebook-service/src/main/java/dev/casebook/BlackboardAdapter.java), so it gets time limits, retries and a circuit breaker. If its process dies, the next attempt starts a new one.
-- Access control, request validation and the MCP endpoint come from the framework.
+- The Blackboard is called [with the same protection](casebook-service/src/main/java/dev/casebook/BlackboardAdapter.java). If its process dies, the next attempt starts a new one.
+- Callers need a key, and every request is validated.
 
 The investigators are fixed rules, not a language model: the same evidence always gives the same verdict. Language models can take part
 through the board, where they can dispute a verdict but not quietly replace the evidence for it.
@@ -156,10 +156,10 @@ through the board, where they can dispute a verdict but not quietly replace the 
   "mcpServers": {
     "blackboard": {
       "command": "node",
-      "args": ["/path/to/strutwork-casebook/vendor/blackboard-mcp/index.mjs"],
+      "args": ["/path/to/casebook/vendor/blackboard-mcp/index.mjs"],
       "env": {
-        "BLACKBOARD_STORAGE_DIR": "/path/to/strutwork-casebook/data/boards",
-        "BLACKBOARD_CORPUS_DIR": "/path/to/strutwork-casebook/data/evidence"
+        "BLACKBOARD_STORAGE_DIR": "/path/to/casebook/data/boards",
+        "BLACKBOARD_CORPUS_DIR": "/path/to/casebook/data/evidence"
       }
     }
   }
@@ -188,11 +188,20 @@ curl -s localhost:8090/api/v1/services/case.investigate \
 See [`application.yml`](casebook-service/src/main/resources/application.yml) for all settings. Use the `demo` profile only on your own
 machine: it has public keys, the page and buttons that change data.
 
+## What is in this repository
+
+| Path | Content |
+|---|---|
+| [`casebook-service`](casebook-service) | Casebook |
+| [`examples`](examples) | Two configurations, and the demo services they describe |
+| [`scripts`](scripts) | The second agent of the demo, and the end-to-end checks |
+| [`vendor`](vendor) | Copies of the Blackboard MCP server and of Strutwork, the Java framework Casebook is written with |
+
 ## Tests
 
 ```bash
-mvn verify                # unit tests, including the framework's own
-node scripts/e2e.mjs      # starts both services and checks them from outside
+mvn verify                # unit tests
+node scripts/e2e.mjs      # starts Casebook with both examples and checks it from outside
 ```
 
 The tests use the real Blackboard server. One of them stops an investigation just before and just after every single write, runs it
