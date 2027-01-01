@@ -5,7 +5,7 @@ This repository contains copies of two other projects:
 
 strutwork/
   Strutwork 0.2.0-SNAPSHOT, a microservice framework for Java 21 and Spring Boot. Apache License 2.0 (strutwork/LICENSE).
-  Taken from https://github.com/vproject2026/strutwork at commit db457fe.
+  Taken from the Strutwork repository at commit db457fe.
   Changed: the samples, documentation and load-test tools were left out, and pom.xml no longer lists the samples.
 
 vendor/blackboard-mcp/

@@ -65,7 +65,7 @@ One case can have several verdicts.
 - A decision lists its observations and claims as its basis. Withdrawing or disputing one reopens the decision. The server does that, not Casebook.
 - Every write carries a key made from the record it follows. A run that dies half-way is finished by the next one, with nothing recorded twice.
 
-**[Strutwork](https://github.com/vproject2026/strutwork)** is the service framework around it:
+**[Strutwork](strutwork)** is the service framework around it:
 
 - [`case-investigate.xml`](casebook-service/src/main/resources/orchestrations/case-investigate.xml) describes the flow: three optional calls in parallel, then the update.
 - The Blackboard is an [integration adapter](casebook-service/src/main/java/dev/casebook/BlackboardAdapter.java), so it gets time limits, retries and a circuit breaker. If its process dies, the next attempt starts a new one.
